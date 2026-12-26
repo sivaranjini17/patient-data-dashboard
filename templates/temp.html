@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta http-equiv="refresh" content="60">
+	<title>Hospital Patient Analytics | Northstar Health</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+	<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+	<div class="app-shell">
+		<aside class="sidebar">
+			<div class="brand">
+				<div class="brand-mark" aria-hidden="true">
+					<svg viewBox="0 0 40 40" focusable="false">
+						<path d="M16 7h8v9h9v8h-9v9h-8v-9H7v-8h9z"></path>
+					</svg>
+				</div>
+				<div class="brand-copy">
+					<span class="brand-kicker">Hospital Management</span>
+					<strong>Northstar Health</strong>
+				</div>
+			</div>
+			<button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebar-navigation" title="Collapse sidebar">
+				<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+					<path d="m14.5 5-7 7 7 7"></path>
+				</svg>
+			</button>
+			<nav class="sidebar-nav" id="sidebar-navigation" aria-label="Main navigation">
+				{% for module in nav_modules %}
+				{% if module.key not in ["outcomes", "satisfaction"] %}
+				<a class="sidebar-link{% if page_key == module.key %} active{% endif %}" href="{{ url_for(module.endpoint, **filter_query) }}" aria-label="{{ module.label }}" title="{{ module.label }}" {% if page_key == module.key %}aria-current="page"{% endif %}>
+					<span class="sidebar-link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" focusable="false">
+							{% if module.key == "dashboard" %}
+							<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect>
+							<rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect>
+							<rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect>
+							<rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect>
+							{% elif module.key == "patient-records" %}
+							<path d="M6 4.5h9l3 3v12H6zM15 4.5v3h3M9 11h6M9 14h6M9 17h4"></path>
+							{% elif module.key == "demographics" %}
+							<circle cx="9" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.3"></circle>
+							<path d="M3.5 19c.6-3 2.4-4.5 5.5-4.5s4.9 1.5 5.5 4.5M14 15c3.5-.8 5.6.7 6.2 3"></path>
+							{% elif module.key == "disease-treatment" %}
+							<path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18"></path>
+							{% elif module.key == "financial" %}
+							<path d="M4 19.5h16M6.5 16V10m5 6V5m5 11v-4"></path>
+							{% elif module.key == "outcomes" %}
+							<path d="M4 12.5 9 17l11-11M4 6.5h4M4 19h4"></path>
+							{% else %}
+							<path d="M4 19.5h16M6.5 16V11m5 5V6m5 10V9"></path>
+							{% endif %}
+						</svg>
+					</span>
+					<span>{{ module.label }}</span>
+				</a>
+				{% endif %}
+				{% endfor %}
+			</nav>
+		</aside>
+
+		<main class="main-content analytics-content" data-page="{{ page_key }}">
+			<header class="top-header analytics-header">
+				<div>
+					<p class="analytics-eyebrow">{{ page_title }}</p>
+					<h1>{{ page_title }}</h1>
+					<p class="analytics-subtitle">{{ page_description }}</p>
+				</div>
+				<div class="analytics-header-actions">
+					<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
+						<svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+							<circle cx="12" cy="12" r="4"></circle>
+							<path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
+						</svg>
+						<svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+							<path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.6 8.6 0 1 0 20.2 15.2Z"></path>
+						</svg>
+						<span class="theme-toggle-label">Dark mode</span>
+					</button>
+					{% if page_key == "dashboard" %}
+					<a class="section-jump" href="#patient-records">Patient Records <span aria-hidden="true">↓</span></a>
+					{% else %}
+					<a class="section-jump" href="{{ url_for('dashboard', **filter_query) }}">Back to Dashboard <span aria-hidden="true">↗</span></a>
+					{% endif %}
+				</div>
+			</header>
+
+			{% if flash_message %}
+			<div class="flash">{{ flash_message }}</div>
+			{% endif %}
+
+			<section class="metric-grid analytics-kpi-grid" aria-label="Executive overview metrics">
+				{% for kpi in kpis %}
+				<article class="metric-card analytics-metric-card">
+					<div class="metric-label">{{ kpi.label }}</div>
+					<div class="metric-value">{{ kpi.value }}</div>
+					<span class="metric-accent" aria-hidden="true"></span>
+				</article>
+				{% endfor %}
+			</section>
+
+			<section class="filter-panel" aria-labelledby="filter-title">
+				<div class="filter-panel-heading">
+					<div>
+						<p class="section-eyebrow">REFINE VIEW</p>
+						<h2 id="filter-title">Patient Filters</h2>
+					</div>
+					<a class="clear-filters" href="{{ request.path }}">Clear all filters</a>
+				</div>
+				<form class="analytics-filter-form" method="get" action="{{ request.path }}">
+					<label class="filter-field">
+						<span>Age Range</span>
+						<select name="age_range">
+							<option value="">All age groups</option>
+							{% for age_range in filter_options.age_ranges %}
+							<option value="{{ age_range }}" {% if filters.age_range == age_range %}selected{% endif %}>{{ age_range }}</option>
+							{% endfor %}
+						</select>
+					</label>
+					<label class="filter-field">
+						<span>Gender</span>
+						<select name="gender">
+							<option value="">All genders</option>
+							{% for option in filter_options.genders %}
+							<option value="{{ option }}" {% if filters.gender == option %}selected{% endif %}>{{ option }}</option>
+							{% endfor %}
+						</select>
+					</label>
+					<label class="filter-field">
+						<span>Medical Condition</span>
+						<select name="condition">
+							<option value="">All conditions</option>
+							{% for option in filter_options.conditions %}
+							<option value="{{ option }}" {% if filters.condition == option %}selected{% endif %}>{{ option }}</option>
+							{% endfor %}
+						</select>
+					</label>
+					<label class="filter-field">
+						<span>Procedure</span>
+						<select name="procedure">
+							<option value="">All procedures</option>
+							{% for option in filter_options.procedures %}
+							<option value="{{ option }}" {% if filters.procedure == option %}selected{% endif %}>{{ option }}</option>
+							{% endfor %}
+						</select>
+					</label>
+					<label class="filter-field">
+						<span>Outcome</span>
+						<select name="outcome">
+							<option value="">All outcomes</option>
+							{% for option in filter_options.outcomes %}
+							<option value="{{ option }}" {% if filters.outcome == option %}selected{% endif %}>{{ option }}</option>
+							{% endfor %}
+						</select>
+					</label>
+					<label class="filter-field">
+						<span>Readmission</span>
+						<select name="readmission">
+							<option value="">All statuses</option>
+							{% for option in filter_options.readmissions %}
+							<option value="{{ option }}" {% if filters.readmission == option %}selected{% endif %}>{{ option }}</option>
+							{% endfor %}
+						</select>
+					</label>
+					<label class="filter-field patient-search-field">
+						<span>Search Patient ID</span>
+						<input type="search" name="patient_id" value="{{ filters.patient_id }}" placeholder="Enter patient ID">
+					</label>
+					<div class="filter-actions">
+						<button class="primary-button" type="submit">Apply Filters</button>
+					</div>
+				</form>
+			</section>
+
+			{% if page_key == "dashboard" %}
+			<section class="analytics-section" aria-labelledby="distribution-title">
+				<div class="analytics-section-heading">
+					<div>
+						<p class="section-eyebrow">PATIENT MIX</p>
+						<h2 id="distribution-title">Patient Distributions</h2>
+					</div>
+				</div>
+				<div class="analytics-chart-grid donut-chart-grid">
+					<article class="analytics-chart-card"><div class="chart-panel" data-chart="gender" role="img" aria-label="Gender distribution donut chart"></div></article>
+					<article class="analytics-chart-card condition-donut-card"><div class="chart-panel" data-chart="condition-distribution" role="img" aria-label="Patient distribution by medical condition donut chart"></div></article>
+				</div>
+			</section>
+
+			<section class="analytics-section" aria-labelledby="age-analysis-title">
+				<div class="analytics-section-heading">
+					<div>
+						<p class="section-eyebrow">AGE GROUP ANALYSIS</p>
+						<h2 id="age-analysis-title">Care Metrics by Age Group</h2>
+					</div>
+				</div>
+				<div class="analytics-chart-grid age-chart-grid">
+					<article class="analytics-chart-card"><div class="chart-panel" data-chart="cost-by-age" role="img" aria-label="Average treatment cost by age group line chart"></div></article>
+					<article class="analytics-chart-card"><div class="chart-panel" data-chart="stay-by-age" role="img" aria-label="Average length of stay by age group line chart"></div></article>
+				</div>
+			</section>
+
+			<section class="analytics-section" aria-labelledby="condition-analysis-title">
+				<div class="analytics-section-heading">
+					<div>
+						<p class="section-eyebrow">CONDITION ANALYSIS</p>
+						<h2 id="condition-analysis-title">Treatment and Readmission by Condition</h2>
+					</div>
+				</div>
+				<div class="analytics-chart-grid condition-chart-grid">
+					<article class="analytics-chart-card"><div class="chart-panel" data-chart="cost-by-condition" role="img" aria-label="Treatment cost by medical condition bar chart"></div></article>
+					<article class="analytics-chart-card"><div class="chart-panel" data-chart="stay-by-condition" role="img" aria-label="Average length of stay by medical condition bar chart"></div></article>
+				</div>
+			</section>
+
+			{% else %}
+			{% for section in module_sections %}
+			<section class="analytics-section module-section">
+				<div class="analytics-section-heading">
+					<div>
+						<p class="section-eyebrow">{{ section.eyebrow }}</p>
+						<h2>{{ section.title }}</h2>
+					</div>
+				</div>
+				{% if section.charts %}
+				<div class="analytics-chart-grid module-chart-grid">
+					{% for chart in section.charts %}
+					<article class="analytics-chart-card">
+						<div class="chart-panel" data-chart="{{ chart.id }}" role="img" aria-label="{{ chart.label }}"></div>
+					</article>
+					{% endfor %}
+				</div>
+				{% endif %}
+				{% if section.tables %}
+				<div class="module-table-grid">
+					{% for table in section.tables %}
+					<article class="module-table-card">
+						<h3>{{ table.title }}</h3>
+						<div class="module-table-wrap">
+							<table class="analytics-records-table module-summary-table">
+								<thead><tr>{% for column in table.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+								<tbody>
+									{% for row in table.rows %}
+									<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+									{% else %}
+									<tr><td class="empty-records" colspan="{{ table.columns|length }}">No records match the selected filters.</td></tr>
+									{% endfor %}
+								</tbody>
+							</table>
+						</div>
+					</article>
+					{% endfor %}
+				</div>
+				{% endif %}
+			</section>
+			{% endfor %}
+			{% endif %}
+
+			{% if page_key in ["dashboard", "patient-records"] %}
+			<section class="analytics-section patient-records-section" id="patient-records" aria-labelledby="patient-records-title">
+				<div class="records-heading">
+					<div>
+						<p class="section-eyebrow">PATIENT RECORDS</p>
+						<h2 id="patient-records-title">{% if page_key == "dashboard" %}Recent Patient Records{% else %}All Patient Records{% endif %}</h2>
+						<p class="records-count">Showing {{ records_count }} of {{ dataset_count }} patient records</p>
+					</div>
+					<a class="secondary-button" href="{{ url_for('download_report', kind='patient-records', format='csv', **filter_query) }}">Download filtered CSV</a>
+				</div>
+				<div class="records-table-wrap">
+					<table class="analytics-records-table" id="patient-records-table">
+						<thead>
+							<tr>
+								{% for column in ["Patient ID", "Age", "Gender", "Condition", "Procedure", "Cost", "Length of Stay", "Readmission", "Outcome", "Satisfaction"] %}
+								<th scope="col" tabindex="0" aria-sort="none" data-sortable>{{ column }}<span class="sort-indicator" aria-hidden="true"></span></th>
+								{% endfor %}
+							</tr>
+						</thead>
+						<tbody>
+							{% for patient in patient_records %}
+							<tr>
+								<td>{{ patient["Patient ID"] }}</td>
+								<td>{{ patient["Age"] }}</td>
+								<td>{{ patient["Gender"] }}</td>
+								<td>{{ patient["Condition"] }}</td>
+								<td>{{ patient["Procedure"] }}</td>
+								<td>{{ patient["Cost"] }}</td>
+								<td>{{ patient["Length of Stay"] }}</td>
+								<td><span class="table-status-badge" data-status="{{ patient['Readmission'] }}">{{ patient["Readmission"] }}</span></td>
+								<td><span class="table-status-badge" data-status="{{ patient['Outcome'] }}">{{ patient["Outcome"] }}</span></td>
+								<td>{{ patient["Satisfaction"] }}</td>
+							</tr>
+							{% else %}
+							<tr><td class="empty-records" colspan="10">No patient records match these filters.</td></tr>
+							{% endfor %}
+						</tbody>
+					</table>
+				</div>
+			</section>
+			{% endif %}
+		</main>
+	</div>
+	<script id="chart-data" type="application/json">{{ charts|tojson }}</script>
+	<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
